@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChilliCheck - Spiciness Detector</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-bold text-red-600">ChilliCheck <i class="fas fa-pepper-hot"></i></h1>
+            <p class="text-gray-600 mt-2">AI-powered red chilli spiciness detection</p>
+        </header>
+
+        <div class="max-w-md mx-auto bg-white rounded-lg shadow-lg overflow-hidden p-6">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">Upload Your Chilli Image</h2>
+            
+            <div class="relative border-2 border-dashed border-gray-300 rounded-lg p-6 text-center" id="dropArea">
+                <input type="file" id="imageUpload" accept="image/*" class="hidden">
+                <img id="imagePreview" class="max-h-48 mx-auto rounded-lg shadow hidden" alt="Preview">
+                <p id="uploadPrompt" class="text-gray-500">Drag and drop or click to upload an image</p>
+                <button id="browseButton" class="mt-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">
+                    Browse Files
+                </button>
+            </div>
+
+            <button id="predictButton" class="w-full mt-4 py-3 bg-red-600 text-white rounded-lg hidden"
+                onclick="uploadAndPredict()">
+                <i class="fas fa-fire-alt mr-2"></i> Analyze Spiciness
+            </button>
+
+            <div id="loadingContainer" class="hidden text-center mt-4">
+                <div class="animate-spin rounded-full h-8 w-8 border-4 border-red-500 border-t-transparent"></div>
+                <p class="mt-2 text-gray-600">Analyzing...</p>
+            </div>
+
+            <div id="resultContainer" class="hidden mt-4">
+                <h3 class="text-lg font-semibold text-gray-800">Analysis Result</h3>
+                <div class="text-center p-4 bg-gray-50 rounded-lg">
+                    <p class="text-gray-700 mb-2">Spiciness Level:</p>
+                    <div class="w-full h-4 bg-gray-200 rounded relative">
+                        <div id="spicyMeter" class="h-full bg-gradient-to-r from-yellow-300 via-red-500 to-red-700 w-0"></div>
+                    </div>
+                    <p id="spicyText" class="mt-3 font-medium text-lg"></p>
+                </div>
+            </div>
+
+            <div id="errorContainer" class="hidden bg-red-50 p-4 mt-4">
+                <p class="text-red-600"><i class="fas fa-exclamation-circle"></i> <span id="errorMessage"></span></p>
+            </div>
+        </div>
+
+        <footer class="mt-10 text-center text-gray-500 text-sm">
+            <p>© 2025 ChilliCheck. All rights reserved.</p>
+        </footer>
+    </div>
+
+    <script>
+        document.getElementById("browseButton").addEventListener("click", () => {
+            document.getElementById("imageUpload").click();
+        });
+
+        document.getElementById("imageUpload").addEventListener("change", function (event) {
+            if (event.target.files.length > 0) {
+                const file = event.target.files[0];
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    document.getElementById("imagePreview").src = e.target.result;
+                    document.getElementById("imagePreview").classList.remove("hidden");
+                    document.getElementById("uploadPrompt").classList.add("hidden");
+                    document.getElementById("predictButton").classList.remove("hidden");
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function uploadAndPredict() {
+            const fileInput = document.getElementById("imageUpload");
+            if (fileInput.files.length === 0) {
+                alert("Please upload an image first!");
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+
+            document.getElementById("predictButton").classList.add("hidden");
+            document.getElementById("loadingContainer").classList.remove("hidden");
+
+            fetch("/predict", {
+                method: "POST",
+                body: formData,
+            })
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById("loadingContainer").classList.add("hidden");
+                
+                if (data.error) {
+                    document.getElementById("errorMessage").innerText = data.error;
+                    document.getElementById("errorContainer").classList.remove("hidden");
+                    return;
+                }
+
+                const spiciness = data.spiciness_level;
+                document.getElementById("spicyMeter").style.width = `${Math.min(spiciness * 10, 100)}%`;
+                document.getElementById("spicyText").innerText = `🔥 Spiciness Score: ${spiciness.toFixed(2)}`;
+                document.getElementById("resultContainer").classList.remove("hidden");
+            })
+            .catch(error => {
+                console.error("Prediction error:", error);
+                document.getElementById("errorMessage").innerText = "Server error. Please try again.";
+                document.getElementById("errorContainer").classList.remove("hidden");
+                document.getElementById("loadingContainer").classList.add("hidden");
+            });
+        }
+    </script>
+</body>
+</html>
